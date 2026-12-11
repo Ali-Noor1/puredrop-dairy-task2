@@ -1,0 +1,36 @@
+
+spring:
+  application:
+    name: dairy
+
+  datasource:
+    url: jdbc:h2:mem:puredropdb
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: false
+
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+
+  mvc:
+    problemdetails:
+      enabled: true
+
+server:
+  port: 8080
+
+app:
+  jwt:
+    secret: ${JWT_SECRET}
+    expiration: 3600000
+
+  security:
+    user-password: ${USER_PASSWORD}
+    admin-password: ${ADMIN_PASSWORD}
