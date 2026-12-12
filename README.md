@@ -600,3 +600,292 @@ https://github.com/Ali-Noor1/puredrop-dairy
 Ali Noor
 
 Java Backend Development — EZITECH Internship Trial
+
+
+
+## API Testing and Response Examples
+
+### API Endpoints and Role Requirements
+
+| Method | Endpoint | Required Role |
+|---|---|---|
+| POST | /api/auth/login | Public |
+| GET | /api/reports/route-summary | USER or ADMIN |
+| GET | /api/reports/filtered-summary | USER or ADMIN |
+| POST | /api/admin/refresh | ADMIN |
+
+### 1. JWT Login — HTTP 200 OK
+
+The user logs in with credentials that are verified
+against BCrypt-hashed passwords.
+
+Request:
+
+```powershell
+$password = Read-Host "Enter USER password"
+
+$body = @{
+    username = "user"
+    password = $password
+} | ConvertTo-Json -Compress
+
+$loginFile = Join-Path $env:TEMP "puredrop-login.json"
+
+[System.IO.File]::WriteAllText($loginFile, $body)
+
+$response = curl.exe -s -X POST "http://localhost:8080/api/auth/login" -H "Content-Type: application/json" --data-binary "@$loginFile" | ConvertFrom-Json
+
+$token = $response.token
+
+Remove-Item $loginFile
+```
+
+Expected response:
+
+```http
+HTTP/1.1 200
+Content-Type: application/json
+```
+
+```json
+{
+    "token": "<JWT_TOKEN_REDACTED>",
+    "tokenType": "Bearer",
+    "expiresIn": 3600
+}
+```
+
+The returned JWT is stored in the $token variable and
+used in the Authorization header of protected requests.
+
+### 2. Successful Protected Report — HTTP 200 OK
+
+Request:
+
+```powershell
+curl.exe -i "http://localhost:8080/api/reports/route-summary" -H "Authorization: Bearer $token"
+```
+
+Expected response:
+
+```http
+HTTP/1.1 200
+Content-Type: application/json
+```
+
+```json
+[
+    {
+        "routeName": "Route A",
+        "totalLitres": 4487.61,
+        "deliveryCount": 2000
+    },
+    {
+        "routeName": "Route B",
+        "totalLitres": 4502.77,
+        "deliveryCount": 2000
+    },
+    {
+        "routeName": "Route C",
+        "totalLitres": 4496.16,
+        "deliveryCount": 2000
+    },
+    {
+        "routeName": "Route D",
+        "totalLitres": 4493.66,
+        "deliveryCount": 2000
+    },
+    {
+        "routeName": "Route E",
+        "totalLitres": 4507.42,
+        "deliveryCount": 2000
+    }
+]
+```
+
+### 3. Invalid Route ID — HTTP 400 Bad Request
+
+Request:
+
+```powershell
+curl.exe -i "http://localhost:8080/api/reports/filtered-summary?startDate=2026-11-16&endDate=2026-11-20&routeId=-1" -H "Authorization: Bearer $token"
+```
+
+Expected response:
+
+```http
+HTTP/1.1 400
+Content-Type: application/problem+json
+```
+
+```json
+{
+    "type": "about:blank",
+    "title": "Validation failed",
+    "status": 400,
+    "detail": "One or more request fields are invalid",
+    "instance": "/api/reports/filtered-summary",
+    "errors": {
+        "routeId": "Route ID must be greater than zero"
+    }
+}
+```
+
+### 4. Invalid Date Range — HTTP 400 Bad Request
+
+Request:
+
+```powershell
+curl.exe -i "http://localhost:8080/api/reports/filtered-summary?startDate=2026-12-05&endDate=2026-11-16" -H "Authorization: Bearer $token"
+```
+
+Expected response:
+
+```json
+{
+    "type": "about:blank",
+    "title": "Validation failed",
+    "status": 400,
+    "detail": "One or more request fields are invalid",
+    "instance": "/api/reports/filtered-summary",
+    "errors": {
+        "endDate": "End date must not be before start date"
+    }
+}
+```
+
+### 5. Missing Required Dates — HTTP 400 Bad Request
+
+Request:
+
+```powershell
+curl.exe -i "http://localhost:8080/api/reports/filtered-summary" -H "Authorization: Bearer $token"
+```
+
+Expected response:
+
+```json
+{
+    "type": "about:blank",
+    "title": "Validation failed",
+    "status": 400,
+    "detail": "One or more request fields are invalid",
+    "instance": "/api/reports/filtered-summary",
+    "errors": {
+        "startDate": "Start date is required",
+        "endDate": "End date is required"
+    }
+}
+```
+
+### 6. Missing JWT — HTTP 401 Unauthorized
+
+Request:
+
+```powershell
+curl.exe -i "http://localhost:8080/api/reports/route-summary"
+```
+
+Expected response:
+
+```http
+HTTP/1.1 401
+WWW-Authenticate: Bearer
+Content-Length: 0
+```
+
+The request is rejected because no authentication
+token was provided.
+
+### 7. Insufficient Role — HTTP 403 Forbidden
+
+Request using a normal USER token:
+
+```powershell
+curl.exe -i -X POST "http://localhost:8080/api/admin/refresh" -H "Authorization: Bearer $token"
+```
+
+Expected response:
+
+```http
+HTTP/1.1 403
+Content-Length: 0
+```
+
+The USER is authenticated but does not have the
+required ADMIN role.
+
+### 8. Admin Login
+
+```powershell
+$adminPassword = Read-Host "Enter ADMIN password"
+
+$adminBody = @{
+    username = "admin"
+    password = $adminPassword
+} | ConvertTo-Json -Compress
+
+$adminLoginFile = Join-Path $env:TEMP "puredrop-admin.json"
+
+[System.IO.File]::WriteAllText($adminLoginFile, $adminBody)
+
+$adminResponse = curl.exe -s -X POST "http://localhost:8080/api/auth/login" -H "Content-Type: application/json" --data-binary "@$adminLoginFile" | ConvertFrom-Json
+
+$adminToken = $adminResponse.token
+
+Remove-Item $adminLoginFile
+```
+
+### 9. Admin Data Refresh — HTTP 200 OK
+
+Request:
+
+```powershell
+curl.exe -i -X POST "http://localhost:8080/api/admin/refresh" -H "Authorization: Bearer $adminToken"
+```
+
+Expected response:
+
+```http
+HTTP/1.1 200
+Content-Type: application/json
+```
+
+```json
+{
+    "message": "Delivery data refreshed successfully",
+    "deliveryCount": 10000
+}
+```
+
+Only ADMIN users can refresh delivery data.
+Repeated refresh operations maintain exactly
+10,000 delivery records.
+
+## Implementation Verification
+
+| Requirement | Implementation |
+|---|---|
+| Bean Validation | ReportRequest.java |
+| ProblemDetail errors | GlobalExceptionHandler.java |
+| BCrypt password hashing | SecurityConfig.java |
+| JWT authentication | AuthService.java and JwtService.java |
+| Role-based authorization | SecurityConfig.java |
+| Admin-only refresh | AdminController.java and DataRefreshService.java |
+| Automated verification | ReportIntegrationTest.java |
+
+## Automated Test Results
+
+Run:
+
+```powershell
+.\mvnw.cmd clean test
+```
+
+Latest reported results:
+
+```text
+Tests run: 16, Failures: 0, Errors: 0, Skipped: 0
+
+BUILD SUCCESS
+```
