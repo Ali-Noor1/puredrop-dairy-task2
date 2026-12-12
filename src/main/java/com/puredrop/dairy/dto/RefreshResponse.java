@@ -1,4 +1,8 @@
+
 package com.puredrop.dairy.dto;
 
-public class RefreshResponse {
+public record RefreshResponse(
+        String message,
+        long deliveryCount
+) {
 }

@@ -1,4 +1,9 @@
+
 package com.puredrop.dairy.dto;
 
-public class LoginResponse {
+public record LoginResponse(
+        String token,
+        String tokenType,
+        long expiresIn
+) {
 }
